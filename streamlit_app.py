@@ -296,7 +296,7 @@ HTML_APP = f"""<!DOCTYPE html>
       <button class="btn" id="btn-yes">Sí</button>
       <button class="btn" id="btn-no">No</button>
     </div>
-    <div id="no-feedback">El botón «No» intentará escaparse.</div>
+    <div id="no-feedback"></div>
   </div>
 </div>
 
