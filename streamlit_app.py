@@ -40,13 +40,15 @@ st.markdown(
 )
 
 
-def file_to_data_uri(filename: str | None) -> str | None:
-    if not filename:
-        return None
+def file_to_data_uri(filename: str) -> str:
     path = PROJECT_DIR / filename
     if not path.is_file():
-        return None
-    mime, _ = mimetypes.guess_type(str(path))
+        raise FileNotFoundError(f"No se encontró el recurso requerido: {path}")
+    mime = (
+        "audio/mpeg"
+        if filename.lower().endswith(".mpeg")
+        else mimetypes.guess_type(str(path))[0]
+    )
     if not mime:
         mime = "audio/mpeg" if filename.lower().endswith(".mpeg") else "image/png"
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")
@@ -87,7 +89,7 @@ GIFTS = [
     },
 ]
 
-AUDIO_URI = file_to_data_uri("Chrismas.mpeg") or ""
+AUDIO_URI = file_to_data_uri("Chrismas.mpeg")
 
 HTML_APP = f"""<!DOCTYPE html>
 <html lang="es">
@@ -185,8 +187,8 @@ HTML_APP = f"""<!DOCTYPE html>
   #scene-container {{
     display: none;
     position: relative;
-    width: min(805px, 98vw);
-    height: min(805px, 98vh);
+    width: min(805px, 98vw, 98vh);
+    height: min(805px, 98vw, 98vh);
     justify-content: center;
     align-items: center;
   }}
@@ -197,6 +199,7 @@ HTML_APP = f"""<!DOCTYPE html>
     background: #000;
     cursor: pointer;
     border: 1px solid #1a1a1a;
+    outline: none;
   }}
   #music-hint {{
     position: absolute;
@@ -290,7 +293,7 @@ HTML_APP = f"""<!DOCTYPE html>
     <div class="hint-blue">Doble clic en el árbol para reproducir o pausar la música.</div>
     <div class="hint-blue">Un clic sobre los regalos para abrirlos.</div>
     <div class="actions" id="actions-box">
-      <button class="btn" id="btn-yes">Celi / Sí</button>
+      <button class="btn" id="btn-yes">Sí</button>
       <button class="btn" id="btn-no">No</button>
     </div>
     <div id="no-feedback">El botón «No» intentará escaparse.</div>
@@ -298,7 +301,7 @@ HTML_APP = f"""<!DOCTYPE html>
 </div>
 
 <div id="scene-container">
-  <canvas id="tree-canvas" width="805" height="805"></canvas>
+  <canvas id="tree-canvas" width="805" height="805" tabindex="0"></canvas>
   <div id="music-hint">Doble clic para reproducir o pausar la música.</div>
 </div>
 
@@ -357,11 +360,7 @@ document.getElementById("btn-yes").addEventListener("click", () => {{
   document.getElementById("scene-container").style.display = "flex";
   started = true;
   lastTime = performance.now();
-  if (audio.src) {{
-    audio.play().then(() => {{
-      musicHint.textContent = "Música en reproducción - doble clic para pausar.";
-    }}).catch(() => {{}});
-  }}
+  canvas.focus();
   requestAnimationFrame(loop);
 }});
 
@@ -371,6 +370,18 @@ const COLS = Math.floor(W / CW), ROWS = Math.floor(H / CH);
 const TREE_H = 2.5, TREE_R = 1.15, BASE_Y = -1.2, TIERS = 5;
 const CAM_DIST = 9.0, FOCAL = 2250.0 * 805 / 900, TILT = 0.22;
 const CHARS = new Array("0", "1", "#", "$", "%", "&", "*", "+", "=", "@");
+const GLYPH_ROWS = {{
+"0": new Array(".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."),
+"1": new Array("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
+"#": new Array(".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."),
+"$": new Array("..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."),
+"%": new Array("##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"),
+"&": new Array(".##..", "#..#.", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"),
+"*": new Array(".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."),
+"+": new Array(".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."),
+"=": new Array(".....", ".....", "#####", ".....", "#####", ".....", "....."),
+"@": new Array(".###.", "#...#", "#.###", "#.#.#", "#.###", "#....", ".###.")
+}};
 const GOLD = new Array(255, 205, 70);
 const RED = new Array(230, 45, 50);
 const BAUBLES = new Array(
@@ -409,24 +420,24 @@ const points = new Array();
 function addPt(x, y, z, r, g, b, t0) {{
 points.push({{ x: x, y: y, z: z, r: r, g: g, b: b, t0: t0, ch: CHARS[points.length % 10] }});
 }}
-for (let i = 0; i < 6500; i++) {{
+for (let i = 0; i < 34000; i++) {{
 const r = 1.8 * Math.sqrt(Math.random());
 const a = Math.random() * Math.PI * 2;
 const sh = 190 + Math.random() * 60;
 addPt(r * Math.cos(a), BASE_Y - 0.02, r * Math.sin(a), sh * 0.85, sh * 0.93, sh, r * 0.35);
 }}
-for (let i = 0; i < 90; i++) {{
+for (let i = 0; i < 120; i++) {{
 const a = Math.random() * Math.PI * 2;
 addPt(0.13 * Math.cos(a), BASE_Y + Math.random() * 0.3, 0.13 * Math.sin(a), 110, 70, 40, 0.2);
 }}
-for (let i = 0; i < 7500; i++) {{
+for (let i = 0; i < 22000; i++) {{
 const h = Math.pow(Math.random(), 0.85);
 const a = Math.random() * Math.PI * 2;
 const r = treeRadius(h) * (1 - Math.pow(Math.random(), 3) * 0.85);
 const k = Math.random();
 addPt(r * Math.cos(a), BASE_Y + h * TREE_H, r * Math.sin(a), 15 + 35 * k, 105 + 125 * k, 25 + 40 * k, 0.4 + h * 2.8 + Math.random() * 0.25);
 }}
-for (let i = 0; i < 1400; i++) {{
+for (let i = 0; i < 3500; i++) {{
 const h = 0.07 + Math.random() * 0.83;
 const ang = h * 5.5 * Math.PI * 2;
 const r = treeRadius(h) * 1.04;
@@ -439,7 +450,7 @@ const a = Math.random() * Math.PI * 2;
 const r = treeRadius(h) * 0.97;
 const cx = r * Math.cos(a), cy = BASE_Y + h * TREE_H - 0.03, cz = r * Math.sin(a);
 const col = BAUBLES[i % BAUBLES.length];
-for (let j = 0; j < 75; j++) {{
+for (let j = 0; j < 260; j++) {{
 const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
 const s = Math.sqrt(1 - u * u);
 addPt(cx + s * Math.cos(th) * 0.1, cy + u * 0.1, cz + s * Math.sin(th) * 0.1, col[0], col[1], col[2], 4.6 + i * 0.12);
@@ -447,7 +458,7 @@ addPt(cx + s * Math.cos(th) * 0.1, cy + u * 0.1, cz + s * Math.sin(th) * 0.1, co
 }}
 const starY = BASE_Y + TREE_H + 0.13;
 let starCount = 0;
-while (starCount < 280) {{
+while (starCount < 800) {{
 const x = Math.random() * 2 - 1, y = Math.random() * 2 - 1;
 const ang = Math.atan2(y, x), rad = Math.hypot(x, y);
 const d = Math.abs(((ang - Math.PI / 2 + Math.PI / 5) % (2 * Math.PI / 5) + 2 * Math.PI / 5) % (2 * Math.PI / 5) - Math.PI / 5);
@@ -463,8 +474,14 @@ const sx = size[0], sy = size[1], sz = size[2];
 const a = deg * Math.PI / 180, yRad = yaw * Math.PI / 180;
 const bx = dist * Math.cos(a), by = BASE_Y + sy / 2, bz = dist * Math.sin(a);
 const w = 0.06 * (sx + sz);
-for (let i = 0; i < 850; i++) {{
-const face = Math.floor(Math.random() * 6);
+const faceAreas = new Array(sy * sz, sy * sz, sx * sz, sx * sz, sx * sy, sx * sy);
+const totalFaceArea = faceAreas.reduce((sum, area) => sum + area, 0);
+for (let i = 0; i < 3200; i++) {{
+let faceChoice = Math.random() * totalFaceArea, face = 0;
+while (faceChoice >= faceAreas[face]) {{
+faceChoice -= faceAreas[face];
+face++;
+}}
 let px = (Math.random() - 0.5) * sx, py = (Math.random() - 0.5) * sy, pz = (Math.random() - 0.5) * sz;
 const axis = Math.floor(face / 2), sign = face % 2 ? 1 : -1;
 if (axis === 0) px = sign * sx / 2;
@@ -476,9 +493,22 @@ const f = 0.85 + Math.random() * 0.25;
 const rot = rotY(px, py, pz, yRad);
 addPt(rot[0] + bx, rot[1] + by, rot[2] + bz, c[0] * f, c[1] * f, c[2] * f, 5.4 + delay + (py / sy + 0.5) * 0.4 + (isRib ? 0.35 : 0));
 }}
+for (let sign of [-1, 1]) {{
+for (let i = 0; i < 40; i++) {{
+const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+const s = Math.sqrt(1 - u * u);
+const bow = rotY(
+sign * 0.07 + s * Math.cos(th) * 0.055,
+sy / 2 + 0.03 + u * 0.055,
+s * Math.sin(th) * 0.055,
+yRad
+);
+addPt(bow[0] + bx, bow[1] + by, bow[2] + bz, rib[0], rib[1], rib[2], 6.6 + delay);
+}}
+}}
 }}
 const snow = new Array();
-for (let i = 0; i < 240; i++) {{
+for (let i = 0; i < 380; i++) {{
 snow.push({{
 x: (Math.random() - 0.5) * 6,
 y: BASE_Y + Math.random() * (2.4 - BASE_Y),
@@ -489,12 +519,29 @@ phase: Math.random() * 6.28
 }}
 const canvas = document.getElementById("tree-canvas");
 const ctx = canvas.getContext("2d");
-ctx.font = "bold 8px 'Courier New', monospace";
-ctx.textBaseline = "top";
-let t = 0, angle = 0, lastTime = performance.now();
+const frameImage = ctx.createImageData(W, H);
+const pixels = frameImage.data;
+const FRAME_INTERVAL = 1000 / 30;
+let t = 0, angle = 0, lastTime = performance.now(), lastFrame = 0;
+let paused = false;
 let giftHitboxes = new Array();
 const gridZ = new Float32Array(COLS * ROWS);
 const gridIdx = new Int32Array(COLS * ROWS);
+document.addEventListener("keydown", (e) => {{
+if (modal.style.display === "flex") {{
+if (e.key === "Escape") modal.style.display = "none";
+return;
+}}
+if (!started) return;
+if (e.code === "Space") {{
+e.preventDefault();
+paused = !paused;
+lastTime = performance.now();
+}} else if (e.key.toLowerCase() === "r") {{
+t = 0;
+lastTime = performance.now();
+}}
+}});
 function updateHitboxes() {{
 giftHitboxes = new Array();
 for (let idx = 0; idx < GIFT_LAYOUT.length; idx++) {{
@@ -525,12 +572,16 @@ giftHitboxes.push({{ idx: idx, left: minX - 10, top: minY - 10, right: maxX + 10
 }}
 function loop(now) {{
 if (!started) return;
+if (now - lastFrame < FRAME_INTERVAL) {{
+requestAnimationFrame(loop);
+return;
+}}
+lastFrame = now;
 const dt = Math.min(0.05, (now - lastTime) / 1000);
 lastTime = now;
-t += dt;
-angle += dt * 0.5;
-ctx.fillStyle = "#000000";
-ctx.fillRect(0, 0, W, H);
+t += paused ? 0 : dt;
+angle += paused ? 0 : dt * 0.5;
+pixels.fill(0);
 gridZ.fill(-999);
 gridIdx.fill(-1);
 for (let i = 0; i < points.length; i++) {{
@@ -554,23 +605,45 @@ const p = points[idx];
 const sz = gridZ[cy * COLS + cx];
 const shade = Math.max(0.45, Math.min(1.0, 0.45 + 0.55 * (sz + 2.2) / 4.4));
 const r = Math.floor(p.r * shade), g = Math.floor(p.g * shade), b = Math.floor(p.b * shade);
-ctx.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
-ctx.fillText(p.ch, cx * CW, cy * CH);
+const glyph = GLYPH_ROWS[p.ch];
+for (let gy = 0; gy < CH; gy++) {{
+for (let gx = 0; gx < CW; gx++) {{
+const offset = ((cy * CH + gy) * W + cx * CW + gx) * 4;
+const bright = glyph[gy][gx] === "#";
+pixels[offset] = bright ? r : Math.floor(r * 97 / 256);
+pixels[offset + 1] = bright ? g : Math.floor(g * 97 / 256);
+pixels[offset + 2] = bright ? b : Math.floor(b * 97 / 256);
+pixels[offset + 3] = 255;
+}}
+}}
 }}
 }}
 for (let i = 0; i < snow.length; i++) {{
 const s = snow[i];
+if (!paused) {{
 s.y -= s.fall * dt;
 s.x += Math.sin(t * 1.3 + s.phase) * 0.15 * dt;
+}}
 if (s.y < BASE_Y) {{
 s.y = 2.4;
 s.x = (Math.random() - 0.5) * 6;
 }}
 const pr = projectPt(s.x, s.y, s.z, angle);
 const v = Math.floor(255 * Math.max(0.5, Math.min(1.0, 0.5 + 0.5 * (pr[2] + 2.2) / 4.4)));
-ctx.fillStyle = "rgb(" + v + "," + v + "," + v + ")";
-ctx.fillRect(pr[0], pr[1], 2, 2);
+const snowX = Math.floor(pr[0]), snowY = Math.floor(pr[1]);
+for (let dx = 0; dx < 2; dx++) {{
+for (let dy = 0; dy < 2; dy++) {{
+const x = snowX + dx, y = snowY + dy;
+if (x < 0 || x >= W || y < 0 || y >= H) continue;
+const offset = (y * W + x) * 4;
+pixels[offset] = v;
+pixels[offset + 1] = v;
+pixels[offset + 2] = v;
+pixels[offset + 3] = 255;
 }}
+}}
+}}
+ctx.putImageData(frameImage, 0, 0);
 if (t > 4.2) {{
 const stPr = projectPt(0, starY + 0.18, 0, angle);
 ctx.save();
@@ -610,8 +683,12 @@ canvas.addEventListener("dblclick", () => {{
 clearTimeout(clickTimer);
 if (!audio.src) return;
 if (audio.paused) {{
-audio.play();
+audio.play().then(() => {{
 musicHint.textContent = "Música en reproducción - doble clic para pausar.";
+}}).catch((error) => {{
+musicHint.textContent = "No se pudo reproducir la música.";
+console.error("No se pudo reproducir Chrismas.mpeg:", error);
+}});
 }} else {{
 audio.pause();
 musicHint.textContent = "Música en pausa - doble clic para continuar.";
@@ -636,8 +713,8 @@ return;
 }}
 const img = new Image();
 img.onload = () => {{
-const cols = 58;
-const rows = Math.max(14, Math.min(34, Math.round(cols * (img.height / img.width) * 0.55)));
+const cols = 56;
+const rows = Math.max(12, Math.min(32, Math.round(cols * (img.height / img.width) * 0.55)));
 const off = document.createElement("canvas");
 off.width = cols;
 off.height = rows;
@@ -661,7 +738,7 @@ const q = (v) => Math.min(3, Math.floor(v / 64)) * 85;
 html += '<span style="color:rgb(' + q(r) + ',' + q(g) + ',' + q(b) + ')">' + ch + '</span>';
 }}
 }}
-html += "\n";
+html += "\\n";
 }}
 pre.innerHTML = html;
 modalBody.appendChild(pre);
